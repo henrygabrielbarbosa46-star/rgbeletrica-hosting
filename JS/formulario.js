@@ -1,3 +1,17 @@
+const containerForm = document.querySelector('.container-formulario');
+
+if (containerForm) {
+  const observerLampada = new IntersectionObserver(function(entradas) {
+    entradas.forEach(function(entrada) {
+      if (entrada.isIntersecting) {
+        entrada.target.classList.add('acesa');
+      }
+    });
+  });
+
+  observerLampada.observe(containerForm);
+}
+
 const formOrcamento = document.getElementById('form-orcamento');
 const btnEnviar = document.getElementById('btn-enviar');
 const statusOrcamento = document.getElementById('status-orcamento');
