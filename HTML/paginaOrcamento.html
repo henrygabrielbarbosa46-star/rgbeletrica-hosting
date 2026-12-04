@@ -119,7 +119,9 @@
                     <i class="ri-lightbulb-flash-line home__icon"></i>
                     <h1 class="home__title">Solicitar Orçamento</h1>
                     <p class="home__description">
-                        Pronto para tirar seu projeto do papel? Preencha os detalhes do serviço que você precisa ou entre em contato direto com a nossa equipe via WhatsApp para receber um atendimento rápido e personalizado.
+                        Pronto para tirar seu projeto do papel? Preencha os detalhes do serviço que você precisa ou
+                        entre em contato direto com a nossa equipe via WhatsApp para receber um atendimento rápido e
+                        personalizado.
                     </p>
 
                     <div class="home__buttons">
@@ -150,32 +152,42 @@
 
         <div class="orcamento-grid">
             <section class="container-contato">
+                <form id="form-orcamento" novalidate>
+                    <!-- Campo Honeypot invisível para humanos (armadilha contra robôs) -->
+                    <div style="position: absolute; left: -5000px;" aria-hidden="true">
+                        <label for="website">Website</label>
+                        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+                    </div>
 
-                <form action="https://api.web3forms.com/submit" method="POST">
-                    <input type="hidden" name="access_key" value="bb0d2807-3f85-4d67-b109-12ff6352b318">
                     <div class="grupo-formulario">
                         <label for="nome">Nome</label>
-                        <input type="text" id="nome" name="nome" required placeholder="Digite seu nome completo">
+                        <input type="text" id="nome" name="nome" required maxlength="100"
+                            placeholder="Digite seu nome completo">
                     </div>
 
                     <div class="grupo-formulario">
                         <label for="email">Email</label>
-                        <input type="email" id="email" name="email" required placeholder="Digite seu email">
+                        <input type="email" id="email" name="email" required maxlength="150"
+                            placeholder="Digite seu email">
                     </div>
 
                     <div class="grupo-formulario">
                         <label for="telefone">Telefone</label>
-                        <input type="tel" id="telefone" name="telefone" required
+                        <input type="tel" id="telefone" name="telefone" required maxlength="30"
                             placeholder="Digite seu telefone com DDD">
                     </div>
 
                     <div class="grupo-formulario">
                         <label for="mensagem">Mensagem</label>
-                        <textarea id="mensagem" name="mensagem"
+                        <textarea id="mensagem" name="mensagem" required maxlength="2000"
                             placeholder="Descreva o serviço que você precisa"></textarea>
                     </div>
 
-                    <button type="submit" class="btn-form">SOLICITAR ORÇAMENTO</button>
+                    <button type="submit" class="btn-form" id="btn-enviar">SOLICITAR ORÇAMENTO</button>
+
+                    <!-- Mensagem de status do envio -->
+                    <p id="status-orcamento" role="status" aria-live="polite"
+                        style="margin-top: 12px; font-weight: 500;"></p>
                 </form>
             </section>
 
@@ -198,7 +210,7 @@
                         <span>(11) 92112-7752</span>
                     </div>
                 </div>
-                
+
                 <div class="canal-item">
                     <i class="fa-solid fa-clock"></i>
                     <div class="canal-texto">
