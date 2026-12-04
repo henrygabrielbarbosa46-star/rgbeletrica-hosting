@@ -151,45 +151,56 @@
         </div>
 
         <div class="orcamento-grid">
-            <section class="container-contato">
-                <form id="form-orcamento" novalidate>
-                    <!-- Campo Honeypot invisível para humanos (armadilha contra robôs) -->
-                    <div style="position: absolute; left: -5000px;" aria-hidden="true">
-                        <label for="website">Website</label>
-                        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
-                    </div>
+            <div class="orcamento-grid">
+                <section class="container-contato">
+                    <form id="form-orcamento" method="post" novalidate>
+                        <!-- Campo isca: invisível para humanos, armadilha contra robôs -->
+                        <div style="position: absolute; left: -5000px;" aria-hidden="true">
+                            <label for="campo_interno_x">Não preencha este campo</label>
+                            <input type="text" id="campo_interno_x" name="campo_interno_x" tabindex="-1"
+                                autocomplete="off">
+                        </div>
 
-                    <div class="grupo-formulario">
-                        <label for="nome">Nome</label>
-                        <input type="text" id="nome" name="nome" required maxlength="100"
-                            placeholder="Digite seu nome completo">
-                    </div>
+                        <div class="grupo-formulario">
+                            <label for="nome">Nome</label>
+                            <input type="text" id="nome" name="nome" required minlength="2" maxlength="100"
+                                autocomplete="name" placeholder="Digite seu nome completo">
+                        </div>
 
-                    <div class="grupo-formulario">
-                        <label for="email">Email</label>
-                        <input type="email" id="email" name="email" required maxlength="150"
-                            placeholder="Digite seu email">
-                    </div>
+                        <div class="grupo-formulario">
+                            <label for="email">Email</label>
+                            <input type="email" id="email" name="email" required maxlength="150" autocomplete="email"
+                                placeholder="Digite seu email">
+                        </div>
 
-                    <div class="grupo-formulario">
-                        <label for="telefone">Telefone</label>
-                        <input type="tel" id="telefone" name="telefone" required maxlength="30"
-                            placeholder="Digite seu telefone com DDD">
-                    </div>
+                        <div class="grupo-formulario">
+                            <label for="telefone">Telefone</label>
+                            <input type="tel" id="telefone" name="telefone" required minlength="8" maxlength="25"
+                                inputmode="tel" autocomplete="tel" pattern="[0-9 \(\)+.\-]{8,25}"
+                                title="Use apenas números, espaços, parênteses, + , - e ponto"
+                                placeholder="Digite seu telefone com DDD">
+                        </div>
 
-                    <div class="grupo-formulario">
-                        <label for="mensagem">Mensagem</label>
-                        <textarea id="mensagem" name="mensagem" required maxlength="2000"
-                            placeholder="Descreva o serviço que você precisa"></textarea>
-                    </div>
+                        <div class="grupo-formulario">
+                            <label for="mensagem">Mensagem</label>
+                            <textarea id="mensagem" name="mensagem" required minlength="10" maxlength="2000"
+                                placeholder="Descreva o serviço que você precisa"></textarea>
+                        </div>
 
-                    <button type="submit" class="btn-form" id="btn-enviar">SOLICITAR ORÇAMENTO</button>
+                        <p id="aviso-privacidade" class="aviso-privacidade">
+                            Ao enviar, você concorda que a RGB Elétrica use seu nome, e-mail e telefone
+                            apenas para responder ao seu pedido de orçamento.
+                        </p>
 
-                    <!-- Mensagem de status do envio -->
-                    <p id="status-orcamento" role="status" aria-live="polite"
-                        style="margin-top: 12px; font-weight: 500;"></p>
-                </form>
-            </section>
+                        <button type="submit" class="btn-form" id="btn-enviar"
+                            aria-describedby="aviso-privacidade">SOLICITAR ORÇAMENTO</button>
+
+                        <!-- Mensagem de status do envio -->
+                        <p id="status-orcamento" role="status" aria-live="polite"
+                            style="margin-top: 12px; font-weight: 500;"></p>
+                    </form>
+                </section>
+            </div>
 
 
             <div class="container-canais">
