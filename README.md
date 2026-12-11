@@ -124,7 +124,7 @@ Por ser um site estático, não há banco de dados nem servidor local complexo. 
 
 ## Arquitetura na AWS
 
-![Arquitetura na AWS](.github/docs/arquitetura-aws.png)
+![Arquitetura na AWS](.github/docs/arquitetura-aws.drawio.png)
 
 O diagrama editável está em [`.github/docs/arquitetura-aws.drawio`](.github/docs/arquitetura-aws.drawio) e pode ser aberto em [app.diagrams.net](https://app.diagrams.net).
 
