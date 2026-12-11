@@ -296,3 +296,10 @@
   width: 1.6em;
   text-align: center;
 }
+
+.aviso-privacidade{
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #4b5563;
+  margin: 0 0 1rem;
+}
