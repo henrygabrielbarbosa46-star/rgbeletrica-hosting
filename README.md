@@ -6,6 +6,8 @@ O site apresenta os serviços elétricos residenciais e comerciais da empresa, s
 
 **Site no ar:** [rgbelétrica.com.br](https://xn--rgbeltrica-f7a.com.br)
 
+**Status do projeto:** concluído (dezembro de 2026).
+
 ---
 
 ## Sumário
@@ -16,6 +18,7 @@ O site apresenta os serviços elétricos residenciais e comerciais da empresa, s
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Como rodar localmente](#como-rodar-localmente)
 - [Arquitetura na AWS](#arquitetura-na-aws)
+- [Automação comercial e pós-venda](#automação-comercial-e-pós-venda)
 - [Segurança](#segurança)
 - [Custos](#custos)
 - [Otimização do site](#otimização-do-site)
@@ -75,6 +78,9 @@ O menu de navegação e o rodapé estão presentes em todas as páginas.
 - Amazon API Gateway (HTTP API), AWS Lambda (Python 3.12) e Amazon SES (formulário)
 - IAM com OIDC, CloudWatch, SNS e AWS Budgets (acesso, observabilidade e custos)
 
+**Automação comercial (fora da AWS)**
+- Activepieces (fluxos de automação), Google Sheets (CRM), Gmail, Tally (pesquisa de satisfação) e links `wa.me` do WhatsApp
+
 **Ferramentas**
 - [Git](https://git-scm.com/) e [GitHub](https://github.com/): versionamento, pull requests e colaboração
 - GitHub Actions: deploy contínuo
@@ -118,7 +124,7 @@ Por ser um site estático, não há banco de dados nem servidor local complexo. 
 
 ## Arquitetura na AWS
 
-![Arquitetura na AWS](.github/docs/arquitetura-aws.drawio.png)
+![Arquitetura na AWS](.github/docs/arquitetura-aws.png)
 
 O diagrama editável está em [`.github/docs/arquitetura-aws.drawio`](.github/docs/arquitetura-aws.drawio) e pode ser aberto em [app.diagrams.net](https://app.diagrams.net).
 
@@ -148,9 +154,67 @@ A cada push na branch `main`, o **GitHub Actions** sincroniza os arquivos com o 
 
 1. O JavaScript envia os dados em JSON para uma **HTTP API** do API Gateway (rota `POST /orcamento`).
 2. A **Lambda** valida e trata os dados e chama o **SES**.
-3. O **SES** envia o e-mail para a empresa, com o e-mail do visitante em *Reply-To*.
+3. O **SES** envia o e-mail de orçamento ao administrador, a partir de um remetente do domínio da empresa, com o e-mail do visitante em *Reply-To*.
 
-O site mostra o estado do envio (enviando, sucesso ou erro), bloqueia cliques duplicados, tem tempo limite de 12 segundos e mantém o botão bloqueado por 10 segundos depois de um envio bem-sucedido.
+O site mostra o estado do envio (enviando, sucesso ou erro), bloqueia cliques duplicados, tem tempo limite de 12 segundos e mantém o botão bloqueado por 10 segundos depois de um envio bem-sucedido. Um aviso de finalidade (LGPD) informa que os dados são usados para responder ao orçamento, por e-mail ou WhatsApp, e para enviar uma pesquisa de satisfação depois da conclusão do serviço.
+
+**Entrega de e-mail (autenticação do domínio):** o SES usa uma **identidade de domínio** verificada, com:
+
+- **DKIM** (Easy DKIM de 2048 bits), com 3 registros CNAME no Route 53;
+- **SPF** por meio de um domínio **MAIL FROM personalizado** (registros MX e TXT em um subdomínio);
+- **DMARC** em modo de monitoramento (`p=none`).
+
+O resultado foi validado com um envio real pelo site publicado: o e-mail chegou na **caixa de entrada principal**, autenticado pelo domínio, sem cair em spam.
+
+**SES em modo sandbox (decisão intencional):** o formulário envia apenas para o endereço verificado do administrador. Manter o sandbox preserva o custo zero e protege a reputação da conta contra envios indevidos ou rejeições causadas por robôs.
+
+---
+
+## Automação comercial e pós-venda
+
+Além da hospedagem, uma camada de automação **fora da AWS** organiza os contatos recebidos pelo formulário e a pesquisa de satisfação, sem servidor dedicado.
+
+```mermaid
+flowchart TD
+    F[Formulário do site] --> L[Lambda e SES]
+    L --> G[Gmail da empresa]
+    G --> A1[Activepieces: Fluxo 1<br/>captura e registro]
+    A1 --> S[(Google Sheets<br/>CRM de orçamentos)]
+    S --> W[Link wa.me<br/>WhatsApp em 1 clique]
+    S -->|Status = Fechado| A2[Activepieces: Fluxo 2<br/>pesquisa de satisfação]
+    A2 --> M[E-mail com a pesquisa no Tally]
+    A2 -->|Pós-venda = Sim| S
+```
+
+### Fluxo 1: captura e registro de orçamentos
+1. **Gatilho:** chegada de um novo e-mail de orçamento na caixa de entrada comercial (Gmail).
+2. **Tratamento:** um passo de código extrai nome, e-mail, telefone (somente dígitos) e mensagem, e converte a data de recebimento para o fuso horário local.
+3. **Registro:** uma nova linha é gravada na planilha do CRM, com status inicial **Novo** e pós-venda **Não**.
+
+![Fluxo 1 no Activepieces: Gmail (novo e-mail), código e Google Sheets (adicionar linha)](.github/docs/fluxo-1-captura-orcamentos.png)
+
+### Fluxo 2: pesquisa de satisfação pós-venda
+1. **Gatilho:** linha nova ou atualizada na planilha.
+2. **Filtro:** só segue se o **Status** for exatamente `Fechado` **e** o **Pós-venda enviado** for `Não`.
+3. **Disparo:** e-mail ao cliente, com agradecimento personalizado e o link do formulário de avaliação (Tally).
+4. **Trava de idempotência:** atualiza a linha para **Pós-venda enviado = Sim**, para que a pesquisa nunca seja enviada duas vezes.
+
+![Fluxo 2 no Activepieces: Google Sheets (linha nova ou atualizada), roteador, Gmail (enviar e-mail) e Google Sheets (atualizar linha)](.github/docs/fluxo-2-pos-venda.png)
+
+### Planilha do CRM
+| Coluna | Conteúdo | Origem |
+|---|---|---|
+| A a E | Data e hora, nome, e-mail, telefone e mensagem | Automático (Fluxo 1) |
+| F | Status (`Novo` ou `Fechado`) | Fluxo 1 e atualização manual |
+| G | Link do WhatsApp, com saudação personalizada | Fórmula da planilha |
+| H | Pós-venda enviado (`Sim` ou `Não`) | Fluxos 1 e 2 |
+
+### Rotina diária
+1. O cliente preenche o formulário e a linha aparece na planilha com status **Novo**.
+2. A equipe clica em **Abrir WhatsApp** na coluna G para iniciar o atendimento com a mensagem pré-preenchida.
+3. Depois de concluir o serviço, a equipe altera o status para **Fechado**, e o Fluxo 2 envia a pesquisa e marca a coluna H.
+
+A única ação manual da rotina é atualizar o status comercial depois do serviço.
 
 ---
 
@@ -164,8 +228,11 @@ O site mostra o estado do envio (enviando, sucesso ou erro), bloqueia cliques du
 | API | CORS restrito às origens do domínio oficial (em Punycode), **throttling** (2 requisições por segundo, burst de 5) e uma única rota `POST`. |
 | Lambda | Validação no servidor de tamanho, tipo e formato de todos os campos; limite de 5 KB no corpo; e-mail em texto simples com assunto fixo e proteção contra injeção de cabeçalhos; respostas de erro genéricas. |
 | Anti-robôs | Campo isca (*honeypot*) com nome que os navegadores não preenchem sozinhos; se vier preenchido, a Lambda responde sucesso e **não envia** e-mail. |
-| SES | Role da Lambda limitada a `ses:SendEmail` para o remetente configurado. |
-| Dados pessoais | Aviso de finalidade (LGPD) no formulário; o conteúdo das mensagens **não é registrado** nos logs, que têm retenção de 14 dias. |
+| SES | Role da Lambda limitada a `ses:SendEmail`, apenas para as identidades verificadas (remetente do domínio e destinatário) e com a condição de endereço de origem (`ses:FromAddress`). |
+| E-mail | Identidade de domínio com DKIM, SPF (MAIL FROM personalizado) e DMARC. |
+| Dados pessoais | Aviso de finalidade (LGPD) no formulário, citando o atendimento e a pesquisa de satisfação; o conteúdo das mensagens **não é registrado** nos logs, que têm retenção de 14 dias; acesso ao CRM restrito ao administrador. |
+| Acesso administrativo | Permissões de manutenção concedidas por um grupo temporário, que fica **sem usuários** na operação normal. |
+| Observabilidade | Alarmes do CloudWatch para erros da Lambda e para **falhas de envio do SES**, com aviso por e-mail (SNS). |
 | Custos | AWS Budgets (mensal da conta e diário do CloudFront) com alerta por e-mail. |
 
 ## Custos
@@ -179,8 +246,9 @@ Estimativas feitas no **AWS Pricing Calculator** (região de São Paulo, sem des
 
 - O maior custo fixo é a **hosted zone do Route 53** (cerca de US$ 0,90 por mês, com as consultas DNS estimadas).
 - O CloudFront no modelo pay-as-you-go tem 1 TB de transferência e 10 milhões de requisições gratuitas por mês. Por isso o custo real tende a ficar perto do valor do Route 53.
-- O **formulário** (API Gateway, Lambda, SES e CloudWatch) custa centavos por mês para centenas de envios.
-- O **domínio** (registro.br) é cobrado em reais e fica fora das estimativas.
+- O **formulário** (API Gateway, Lambda, SES e CloudWatch) custa centavos por mês para centenas de envios. Os registros DNS de autenticação ficam na hosted zone existente, e a métrica e os alarmes do CloudWatch cabem no free tier.
+- A **automação comercial** não adiciona custo de infraestrutura, desde que o consumo fique dentro dos limites do plano gratuito do Activepieces (conferir o consumo mensal no painel).
+- O **domínio** (registro.br) é cobrado em reais e fica fora das estimativas. A renovação anual é acompanhada por um lembrete no calendário.
 
 ## Otimização do site
 
@@ -211,7 +279,9 @@ Também foram padronizados os nomes de arquivos (o S3 diferencia maiúsculas de 
 | Preflight (`OPTIONS`) | 204, com cabeçalhos de CORS |
 | Rajada de requisições em paralelo | 200 e depois 429 (*throttling* ativo) |
 
-**Site publicado:** envio ponta a ponta com e-mail recebido, bloqueio de duplo clique e validação dos campos.
+**Site publicado:** envio ponta a ponta com e-mail recebido na caixa de entrada principal (sem cair em spam), bloqueio de duplo clique e validação dos campos.
+
+**Falha controlada do envio (alarme):** o remetente da função foi trocado temporariamente por um endereço não verificado e uma requisição válida foi simulada. O SES recusou o envio (`AccessDenied`), a Lambda registrou o erro, o filtro de métrica contou a falha, o alarme entrou em **In alarm** e o aviso do SNS chegou por e-mail. Depois do teste, o remetente original foi restaurado e o alarme voltou para **OK**. Os alarmes usam o tratamento de dados ausentes como *não violando*, para evitar falsos positivos em períodos sem tráfego.
 
 ## Desafios enfrentados
 
@@ -221,26 +291,15 @@ Também foram padronizados os nomes de arquivos (o S3 diferencia maiúsculas de 
 | Domínio com acento | O DNS só usa ASCII | Uso do Punycode no Route 53, no ACM e na política de CORS |
 | Nome de bucket rejeitado | Letras maiúsculas não são permitidas | Nome em minúsculas |
 | Erro "Please enter a valid subdomain" | Protocolo (`https://`) digitado no campo de domínios | Informar apenas o domínio e o `www` |
-| Alarme de erros da Lambda não detectava falhas do SES | A função captura a exceção e responde 500 normalmente | Análise do comportamento e adoção de verificação manual diária |
+| Alarme de erros da Lambda não detectava falhas do SES | A função captura a exceção e responde 500 normalmente, então a métrica de erros não aumenta | Filtro de métrica nos logs (mensagem de falha do SES) com alarme e aviso por e-mail via SNS, com o disparo comprovado em teste de falha controlada |
+| Envio recusado pelo SES com a política de menor privilégio original | No modo sandbox, o IAM precisa autorizar também a identidade do destinatário | Política com as duas identidades verificadas e a condição de endereço de origem |
 | Layout do formulário quebrado | `div` com a classe de grid duplicada ao colar o HTML | Remoção da `div` duplicada |
 
 ## Próximos passos
 
-**E-mail**
-- Trocar o remetente Gmail por uma **identidade de domínio** no SES, com DKIM e SPF, para melhorar a entrega e evitar que os e-mails caiam em spam.
-- Solicitar a **saída do modo sandbox** do SES, para poder enviar também para endereços não verificados (por exemplo, uma resposta automática ao cliente).
+Melhorias possíveis para futuras evoluções do projeto:
 
-**Monitoramento**
-- Criar um alarme de **falha no envio do SES** (filtro de métrica nos logs da Lambda). Hoje a verificação é manual, feita todos os dias.
-- Adicionar um monitor de **disponibilidade** do site, com aviso por e-mail.
-
-**Operação**
-- Acompanhar a **renovação anual do domínio** no Registro.br.
-- Registrar a estimativa de custo do cenário de pico.
-
-**Evolução**
-- Ajustes visuais finais do formulário (estilo do aviso de privacidade).
-- Migrar a infraestrutura para **código** (Infraestrutura como Código).
+- **Evolução:** migrar a infraestrutura para **código** (Infraestrutura como Código).
 
 ---
 
